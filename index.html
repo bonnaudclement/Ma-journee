@@ -113,6 +113,7 @@ h2{font-size:26px;margin:0 0 10px;font-weight:700}
 .cd{display:flex;align-items:baseline;gap:10px}.cd .big{font-size:48px;font-weight:700;line-height:1;color:var(--turqT)}
 .ath{padding:10px 0;border-top:1px solid var(--line)}.ath:first-of-type{border-top:0}
 .ath .n{font-weight:600}.ath .p{font-size:14px;color:var(--mute)}
+.ath summary{cursor:pointer;list-style:none}.ath summary::-webkit-details-marker{display:none}
 .sub{font:600 15px Barlow,sans-serif;color:var(--mute);margin:14px 0 2px}
 .kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .k{background:var(--panel);border-radius:14px;padding:16px}
@@ -228,10 +229,12 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
     <div class="card wxcard" id="wxcard"><h2>Météo à Gréoux</h2><div id="meteo"></div></div>
     <div class="card"><h2>Forme</h2><div id="forme"></div></div>
     <div class="card wo"><h2>Ma séance</h2><div id="seance"></div></div>
+    <div class="card" id="adminCard" hidden><h2>Facturation &amp; URSSAF</h2><div id="admin"></div></div>
     <div class="card"><h2>À faire</h2><div id="taches"></div></div>
     <div class="card"><h2>Mes athlètes Nolio</h2><div id="nolio"></div></div>
     <div class="card"><h2>Trail du Bas Verdon</h2><div id="trail"></div></div>
     <div class="card"><h2>Mails non lus</h2><div id="mails"></div></div>
+    <div class="card" id="agCard" hidden><h2>Mes agents</h2><div id="agents"></div></div>
   </aside>
 </div></main>
 </div>
@@ -375,7 +378,7 @@ function render(){
   $('forme').innerHTML=`<div class="kpis"><div class="kpi">${fa}</div><div class="kpi">${fb}</div></div>`;
   const ws=dd.seance||[];
   $('seance').innerHTML=ws.length?ws.map(w=>`<div class="t">${esc(w.t)}</div><div class="facts">${w.duree?`<span>Durée <b>${esc(w.duree)}</b></span>`:''}${w.distance?`<span>Distance <b>${esc(w.distance)}</b></span>`:''}${w.charge?`<span>Charge <b>${esc(w.charge)}</b></span>`:''}</div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">'):'<p class="empty">Pas de séance prévue sur la montre ce jour-là.</p>';
-  drawTasks();drawMails();drawMeteo(dd);drawNolio(k);drawTrail();if(!$('vAct').hidden)renderAct();$('tAv').hidden=!aventOn();if(!$('vAv').hidden)renderAvent();$('tFi').hidden=!D.finance;if(!$('vFi').hidden)renderFinance();
+  drawTasks();drawMails();drawAdmin();drawAgents();drawMeteo(dd);drawNolio(k);drawTrail();if(!$('vAct').hidden)renderAct();$('tAv').hidden=!aventOn();if(!$('vAv').hidden)renderAvent();$('tFi').hidden=!D.finance;if(!$('vFi').hidden)renderFinance();
   const up=new Date(D.updated);
   $('fresh').textContent=`Mis à jour le ${up.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} à ${hm(up)} · agenda Google${D.mps?", Ma P'tite Salle":''}, météo, COROS, Nolio, tâches, Gmail${D.activite?', Séances & Recettes':''}${D.avent?", calendrier de l'Avent":''}.`;
 }
@@ -591,8 +594,23 @@ function drawTasks(){
     h+=`<div class="sendbar"><span>${pend.length} réponse${pend.length>1?'s':''} à envoyer</span><a class="send" id="sendR" href="${esc(href)}">Envoyer</a></div><p class="note">L'envoi ouvre un mail déjà rempli : appuie sur Envoyer. Ton fichier est mis à jour à 7h, 12h et 19h45.</p>`;}
   h+='<div>'+(L.length>5?`<button class="lnk" id="more">${showAll?'Réduire':`Voir les ${L.length} tâches`}</button>`:'')+(sheet?`<a class="lnk" href="${esc(sheet)}" target="_blank" rel="noopener">Ouvrir le fichier</a>`:'')+'</div>';
   $('taches').innerHTML=h;}
+function drawAdmin(){const A=D.admin,el=$('admin');if(!A){$('adminCard').hidden=true;return;}
+  const E=(A.encaisser||[]),U=A.urssaf,S=A.seancesHier||[];let h='';
+  if(U&&!U.declare){const lim=U.limite?new Date(U.limite+'T23:59:00'):null,t0=new Date();t0.setHours(0,0,0,0);const j=lim?Math.ceil((lim-t0)/864e5):null;
+    h+=`<div class="${j!=null&&j<=10?'warn':'sub'}" style="margin-top:0">Déclaration URSSAF de ${esc(U.mois)}${lim?` avant le ${lim.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}${j!=null&&j>=0?` (J-${j})`:''}`:''}</div>
+    <div class="facts" style="margin:2px 0 4px"><span>CA total <b>${esc(U.caTotal)}</b> · cotis. ~<b>${esc(U.cotTotal)}</b></span><span>Sans espèces <b>${esc(U.caSansEsp)}</b> · cotis. ~<b>${esc(U.cotSansEsp)}</b></span></div><div class="note">Estimations de ton fichier, à vérifier sur autoentrepreneur.urssaf.fr</div>`;}
+  if(A.facturation)h+=`<div class="warn" style="margin-top:10px">C'est la période de facturation du mois écoulé</div>`;
+  if(E.length)h+='<div class="sub">À encaisser</div>'+E.map(x=>`<div class="ath"><div class="n">${esc(x.client)} · ${esc(x.mois)} <span style="float:right">${esc(x.montant)}</span></div><div class="p">${esc(x.statut||'')}${x.remarque?' · '+esc(x.remarque):''}</div></div>`).join('');
+  else if(A.resteAEncaisser)h+=`<div class="note" style="margin-top:10px">Rien à encaisser (reste ${esc(A.resteAEncaisser)}).</div>`;
+  const af=String(A.aFacturerHorsFacture||'').replace(/[^\d,-]/g,'').replace(',','.');if(af&&Number(af)!==0)h+=`<div class="warn" style="margin-top:8px">Séances « A facturer » pas encore sur une facture : ${esc(A.aFacturerHorsFacture)}</div>`;
+  if(S.length)h+=`<div class="sub">Séances d'hier pas encore notées</div><div class="p" style="font-size:14px">${S.map(esc).join(' · ')}</div><div class="note">Réponds au bilan de 20h pour les remplir.</div>`;
+  $('adminCard').hidden=!h;el.innerHTML=h;}
+function drawAgents(){const J=D.journal||[];$('agCard').hidden=!J.length;if(!J.length)return;
+  const fd=s=>{const d=new Date(s+'T12:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});};
+  $('agents').innerHTML=J.slice(0,8).map(x=>`<details class="ath"><summary><span class="n">${esc(x.agent)}</span> <span class="note">· ${fd(x.date)}</span><div class="p" style="color:var(--ink)">${esc(x.action||x.resume)}</div></summary>${x.action&&x.resume?`<div class="p" style="margin-top:4px">${esc(x.resume)}</div>`:''}</details>`).join('')+'<p class="note" style="margin-top:8px">Les actions pas encore cochées « Lu » dans ton fichier Organisation.</p>';}
 function drawMails(){const M=D.mails||[];
   $('mails').innerHTML=M.length?M.slice(0,5).map(m=>{const u=safeUrl(m.lien),i=`<div class="s">${esc(m.objet||'(sans objet)')}</div><div class="f">${esc(m.de)}</div>`;
+    if(m.action)i+=`<div class="f" style="color:var(--accT)">→ ${esc(m.action)}</div>`;
     return u?`<a class="mail" href="${esc(u)}" target="_blank" rel="noopener">${i}</a>`:`<div class="mail">${i}</div>`;}).join(''):'<p class="empty">Aucun mail non lu.</p>';}
 
 $('week').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)setDay(b.dataset.k);});
@@ -621,7 +639,7 @@ setInterval(()=>{if(D&&!document.hidden)render();},60000);
 const saved=store.get(KEY);if(saved)load(saved);else showLock('');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 // Nouvelle version publiée : recharge l'appli toute seule (une fois).
-const APPV='mj-v10';
+const APPV='mj-v11';
 async function checkUp(){try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=(t.match(/mj-v\d+/)||[])[0];
   if(m&&m!==APPV&&sessionStorage.getItem('mj-up')!==m){sessionStorage.setItem('mj-up',m);const r=await navigator.serviceWorker?.getRegistration();await r?.update().catch(()=>{});location.reload();}}catch(e){}}
 checkUp();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUp();});
