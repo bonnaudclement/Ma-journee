@@ -144,6 +144,11 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 .task.dn>div:first-child{text-decoration:line-through;opacity:.6}
 .sendbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--turq) 14%,var(--bg));font-weight:600}
 .send{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--turq);color:#fff;text-decoration:none;font-weight:700}
+.stk{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}.stk i{display:block;height:100%}
+.evr{display:grid;grid-template-columns:96px minmax(0,1fr) 84px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.evr .v{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pst{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}.pst:first-child{border-top:0}
+.pst .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pst small{display:block;color:var(--mute);font-size:12px}
 /* écran du code */
 .lock{min-height:100svh;display:grid;place-items:center;color:var(--ink);padding:24px}
 .lock form{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-radius:20px;padding:26px;box-shadow:0 20px 50px rgba(0,20,45,.25)}
@@ -188,6 +193,7 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 <nav class="tabs" aria-label="Vues"><div class="wrap" role="tablist">
   <button role="tab" id="tJour" aria-selected="true" aria-controls="vJour">Ma journée</button>
   <button role="tab" id="tAct" aria-selected="false" aria-controls="vAct">Mon activité</button>
+  <button role="tab" id="tFi" aria-selected="false" aria-controls="vFi" hidden>Finances</button>
   <button role="tab" id="tAv" aria-selected="false" aria-controls="vAv" hidden>Avent</button>
 </div></nav>
 <div id="vJour" role="tabpanel" aria-labelledby="tJour">
@@ -227,6 +233,24 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
     <div class="card"><h2>Ma P'tite Salle</h2><div id="aMps"></div></div>
     <div class="card"><h2>Par activité (année)</h2><div id="aAct"></div></div>
     <div class="card"><a class="lnk" id="lSeances" target="_blank" rel="noopener">Ouvrir Séances &amp; Recettes</a><a class="lnk" id="lMps" target="_blank" rel="noopener">Ouvrir le fichier Ma P'tite Salle</a></div>
+  </div>
+</div></section>
+</div>
+<div id="vFi" role="tabpanel" aria-labelledby="tFi" hidden>
+<section class="band"><div class="wrap">
+  <h2 style="font-size:clamp(28px,4vw,40px);margin-bottom:4px">Budget de la maison</h2>
+  <p class="note" id="fiSub" style="margin:0 0 16px"></p>
+  <div class="kgrid" id="fiKpis"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap acol">
+  <div>
+    <div class="card"><h2>Évolution des dépenses</h2><div class="legend" id="fiLeg" style="margin:0 0 10px"></div><div id="fiEvo"></div><p class="note" id="fiEvoNote"></p></div>
+    <div class="card"><h2>Où va l'argent ce mois</h2><div id="fiPostes"></div></div>
+  </div>
+  <div>
+    <div class="card"><h2>Dépenses courantes en détail</h2><div id="fiVar"></div></div>
+    <div class="card"><h2>Versements et virements</h2><div id="fiVers"></div></div>
+    <div class="card"><a class="lnk" id="fiLien" target="_blank" rel="noopener">Ouvrir le budget pour le modifier</a></div>
   </div>
 </div></section>
 </div>
@@ -334,7 +358,7 @@ function render(){
   $('forme').innerHTML=`<div class="kpis"><div class="kpi">${fa}</div><div class="kpi">${fb}</div></div>`;
   const ws=dd.seance||[];
   $('seance').innerHTML=ws.length?ws.map(w=>`<div class="t">${esc(w.t)}</div><div class="facts">${w.duree?`<span>Durée <b>${esc(w.duree)}</b></span>`:''}${w.distance?`<span>Distance <b>${esc(w.distance)}</b></span>`:''}${w.charge?`<span>Charge <b>${esc(w.charge)}</b></span>`:''}</div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">'):'<p class="empty">Pas de séance prévue sur la montre ce jour-là.</p>';
-  drawTasks();drawMails();drawMeteo(dd);drawNolio(k);drawTrail();if(!$('vAct').hidden)renderAct();$('tAv').hidden=!aventOn();if(!$('vAv').hidden)renderAvent();
+  drawTasks();drawMails();drawMeteo(dd);drawNolio(k);drawTrail();if(!$('vAct').hidden)renderAct();$('tAv').hidden=!aventOn();if(!$('vAv').hidden)renderAvent();$('tFi').hidden=!D.finance;if(!$('vFi').hidden)renderFinance();
   const up=new Date(D.updated);
   $('fresh').textContent=`Mis à jour le ${up.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} à ${hm(up)} · agenda Google${D.mps?", Ma P'tite Salle":''}, météo, COROS, Nolio, tâches, Gmail${D.activite?', Séances & Recettes':''}${D.avent?", calendrier de l'Avent":''}.`;
 }
@@ -453,8 +477,56 @@ function renderAvent(){const A=D.avent,N=Number(A.jours)||24,now=new Date(),st=n
   $('avNiv').innerHTML=Object.entries(cnt).map(([k,n])=>`<div class="watch"><span>${esc(k)}</span><div>${n}</div></div>`).join('');
   const u=safeUrl(A.lien);if(u)$('avLien').href=u;else $('avLien').hidden=true;
 }
-function setView(v){const av=aventOn();$('tAv').hidden=!av;if(v==='avent'&&!av)v='jour';$('vJour').hidden=v!=='jour';$('vAct').hidden=v!=='activite';$('vAv').hidden=v!=='avent';$('tJour').setAttribute('aria-selected',String(v==='jour'));$('tAct').setAttribute('aria-selected',String(v==='activite'));$('tAv').setAttribute('aria-selected',String(v==='avent'));if(v==='activite'&&D)renderAct();if(v==='avent'&&D)renderAvent();}
-const hv=()=>location.hash==='#activite'?'activite':location.hash==='#avent'?'avent':'jour';
+
+// ---- finances maison (lecture du « Budget de la maison »)
+const FQ={mensuel:1,trimestriel:3,annuel:12},nn=v=>Number(v)||0,r2=v=>Math.round(v*100)/100;
+const SEC={entrees:'Entrées',fixes:'Charges fixes',variables:'Dépenses courantes',annuelles:'Provisions',epargne:'Épargne',virements:'Virements sortants'};
+const SCOL={fixes:'var(--turq)',variables:'var(--acc)',annuelles:'var(--sand)',epargne:'#6c8fd8',virements:'#b07ab8'};
+const fE=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
+function fiCalc(st){const items=st.items||[],kids=it=>items.filter(x=>x.parent===it.id),mon=it=>nn(it.amount)/(FQ[it.freq]||1),line=it=>{const k=kids(it);return k.length?k.reduce((a,x)=>a+nn(x.amount),0):mon(it);};
+  const top=items.filter(it=>!it.parent),by={};Object.keys(SEC).forEach(k=>by[k]=0);top.forEach(it=>{if(by[it.section]!=null)by[it.section]+=line(it);});
+  const out=['fixes','variables','annuelles','epargne'].reduce((a,k)=>a+by[k],0),P=st.partners||[];
+  const contrib=P.map(p=>st.split==='fixe'?nn(p.fixed):Math.max(0,out-by.entrees)/(P.length||1)),ct=contrib.reduce((a,b)=>a+b,0);
+  const toRec=top.filter(it=>it.section==='entrees'&&!it.done&&it.freq==='mensuel').reduce((a,it)=>a+nn(it.amount),0)+P.reduce((a,p,i)=>a+(p.sent?0:contrib[i]),0);
+  const toPay=top.filter(it=>it.section!=='entrees'&&!it.done&&!kids(it).length).reduce((a,it)=>a+mon(it),0);
+  let m=0;top.forEach(it=>{const k=kids(it);if(it.section==='entrees'){if(it.done)m+=nn(it.amount);}else if(k.length)m-=k.filter(x=>!x.cash).reduce((a,x)=>a+nn(x.amount),0);else if(it.done)m-=mon(it);});
+  P.forEach((p,i)=>{if(p.sent)m+=contrib[i];});(st.transfers||[]).forEach(t=>{m+=(t.dir==='in'?1:-1)*nn(t.amount);});
+  const bal=r2((st.anchor!=null?nn(st.anchor):nn(st.balance)-m)+m);
+  const lines=top.map(it=>({label:it.label,section:it.section,amount:r2(line(it)),details:kids(it).map(x=>({label:x.label,amount:nn(x.amount),cash:!!x.cash}))}));
+  const trBy={};(st.transfers||[]).filter(x=>x.dir!=='in').forEach(x=>{trBy[x.to]=(trBy[x.to]||0)+nn(x.amount);});Object.keys(trBy).forEach(k=>lines.push({label:'Virement vers '+k,section:'virements',amount:r2(trBy[k]),details:[]}));
+  const cash=items.filter(x=>x.cash).reduce((a,x)=>a+nn(x.amount),0);
+  return{by,out,inc:by.entrees+ct,contrib,ct,toRec,toPay,bal,end:bal+toRec-toPay,lines,cash};}
+function renderFinance(){const F=D.finance,st=F&&F.doc;if(!st){$('fiKpis').innerHTML='<p class="empty">Pas encore synchronisé.</p>';return;}
+  const c=fiCalc(st),marge=c.inc-c.out;
+  $('fiSub').textContent=`Mois de ${st.month||'—'} · compte joint · lecture seule${F.maj?' · données du '+new Date(F.maj).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}):''}`;
+  const K=[['Solde du compte',fE(c.bal),'calculé comme dans ton budget'],['Fin de mois estimée',fE(c.end),`${fE(c.toRec)} à recevoir · ${fE(c.toPay)} à payer`],['Entrées par mois',fE(c.inc),'aides + versements'],['Sorties du mois',fE(c.out),`marge ${marge>=0?'+':''}${fE(marge)}`]];
+  if(c.cash)K.push(['Espèces',fE(c.cash),'hors compte joint']);
+  $('fiKpis').innerHTML=K.map(k=>`<div class="k"><div class="l">${esc(k[0])}</div><div class="big">${esc(k[1])}</div><div class="c">${esc(k[2])}</div></div>`).join('');
+  // évolution
+  const G=['fixes','variables','annuelles','epargne','virements'];
+  const months=[...(st.history||[])].reverse().map(h=>({label:h.month,lines:h.lines||[],cur:false})).concat([{label:st.month||'Ce mois',lines:c.lines,cur:true}]);
+  const amt=l=>l.amount!=null?nn(l.amount):nn(l.reel??l.prevu);
+  const sums=months.map(m=>{const o={};G.forEach(g=>o[g]=m.lines.filter(l=>l.section===g).reduce((a,l)=>a+amt(l),0));o.t=G.reduce((a,g)=>a+o[g],0);return o;});
+  const used=G.filter(g=>sums.some(x=>x[g]>0)),mx=Math.max(1,...sums.map(x=>x.t));
+  $('fiLeg').innerHTML=used.map(g=>`<span><i style="background:${SCOL[g]}"></i>${SEC[g]}</span>`).join('');
+  $('fiEvo').innerHTML=months.map((m,i)=>{const x=sums[i],d=i?x.t-sums[i-1].t:null;return `<div class="evr"><span${m.cur?' style="font-weight:700"':''}>${esc(String(m.label).replace(/ 20(\d\d)$/,' $1'))}${m.cur?' *':''}</span><div><div class="stk" style="width:${x.t/mx*100}%">${used.map(g=>x[g]>0?`<i style="width:${x[g]/x.t*100}%;background:${SCOL[g]}" title="${esc(SEC[g])} : ${fE(x[g])}"></i>`:'').join('')}</div></div><span class="v">${fE(x.t)}${d!=null?`<small class="${d>0?'down':'up'}" style="display:block;font-size:12px">${d>0?'+':''}${fE(d)}</small>`:''}</span></div>`;}).join('');
+  $('fiEvoNote').textContent=months.length<2?'Un seul mois pour l’instant : chaque « Nouveau mois » dans ton budget ajoute une ligne ici.':'* mois en cours, encore incomplet.';
+  // postes
+  const P=c.lines.filter(l=>l.section!=='entrees'&&l.amount>0).sort((a,b)=>b.amount-a.amount);
+  $('fiPostes').innerHTML=P.length?P.map(l=>`<div class="pst"><div>${esc(l.label)}<small>${esc(SEC[l.section]||'')}</small></div><span class="v">${fE(l.amount)}</span></div>`).join(''):'<p class="empty">Rien pour l’instant.</p>';
+  // détail courantes
+  const V=c.lines.filter(l=>l.section==='variables'&&l.amount>0);
+  const prev=(st.history||[])[0],pv=l=>{const x=prev&&(prev.lines||[]).find(y=>y.label===l.label);return x?amt(x):null;};
+  $('fiVar').innerHTML=V.length?V.map(l=>{const p0=pv(l);return `<div class="pst"><div><b>${esc(l.label)}</b>${l.details.length?`<small>${l.details.filter(d=>d.amount>0).map(d=>esc(d.label)+(d.cash?' (esp.)':'')+' '+fE(d.amount)).join(' · ')}</small>`:''}${p0!=null?`<small>${esc(prev.month)} : ${fE(p0)}</small>`:''}</div><span class="v">${fE(l.amount)}</span></div>`;}).join(''):'<p class="empty">Rien pour l’instant.</p>';
+  // versements
+  const Pt=st.partners||[];let h=Pt.map((p,i)=>`<div class="pst"><div>${esc(p.name)}<small>versement mensuel</small></div><span class="v">${fE(c.contrib[i])} ${p.sent?'<span class="tg ok">versé</span>':'<span class="tg ko">pas encore</span>'}</span></div>`).join('');
+  const T=st.transfers||[];h+=T.length?T.map(t=>`<div class="pst"><div>${t.dir==='in'?'Entrée de ':'Sortie vers '}${esc(t.to)}${t.label?`<small>${esc(t.label)}</small>`:''}</div><span class="v ${t.dir==='in'?'up':'down'}">${t.dir==='in'?'+':'−'}${fE(nn(t.amount))}</span></div>`).join(''):'<p class="note">Aucun virement ponctuel ce mois.</p>';
+  $('fiVers').innerHTML=h;
+  const u=safeUrl(F.lien);if(u)$('fiLien').href=u;else $('fiLien').hidden=true;
+}
+function setView(v){const av=aventOn(),fi=!!(D&&D.finance);$('tAv').hidden=!av;$('tFi').hidden=!fi;if(v==='avent'&&!av)v='jour';if(v==='finances'&&!fi)v='jour';$('vJour').hidden=v!=='jour';$('vAct').hidden=v!=='activite';$('vAv').hidden=v!=='avent';$('vFi').hidden=v!=='finances';$('tJour').setAttribute('aria-selected',String(v==='jour'));$('tAct').setAttribute('aria-selected',String(v==='activite'));$('tAv').setAttribute('aria-selected',String(v==='avent'));$('tFi').setAttribute('aria-selected',String(v==='finances'));if(v==='activite'&&D)renderAct();if(v==='avent'&&D)renderAvent();if(v==='finances'&&D)renderFinance();}
+$('tFi').onclick=()=>{history.replaceState(null,'','#finances');setView('finances');};
+const hv=()=>({'#activite':'activite','#avent':'avent','#finances':'finances'})[location.hash]||'jour';
 $('tAv').onclick=()=>{history.replaceState(null,'','#avent');setView('avent');};
 $('tJour').onclick=()=>{history.replaceState(null,'',location.pathname);setView('jour');};
 $('tAct').onclick=()=>{history.replaceState(null,'','#activite');setView('activite');};
