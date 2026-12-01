@@ -137,6 +137,13 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 .week button[aria-current=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
 .week button.we{opacity:.85}
 @media(max-width:600px){.week{gap:4px}.week button{padding:6px 0;font-size:11px}.week button b{font-size:18px}.week button i{font-size:10px}}
+.ans{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ab{min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.ab.y.on{background:var(--turq);border-color:var(--turq);color:#fff}.ab.n.on{background:var(--acc);border-color:var(--acc);color:#14202b}
+.tg{font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px}.tg.ok{color:var(--turqT);background:color-mix(in srgb,var(--turq) 15%,transparent)}.tg.ko{color:var(--accT);background:color-mix(in srgb,var(--acc) 15%,transparent)}
+.task.dn>div:first-child{text-decoration:line-through;opacity:.6}
+.sendbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--turq) 14%,var(--bg));font-weight:600}
+.send{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--turq);color:#fff;text-decoration:none;font-weight:700}
 /* écran du code */
 .lock{min-height:100svh;display:grid;place-items:center;color:var(--ink);padding:24px}
 .lock form{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-radius:20px;padding:26px;box-shadow:0 20px 50px rgba(0,20,45,.25)}
@@ -455,20 +462,37 @@ window.addEventListener('hashchange',()=>setView(hv()));
 const prio={'Urgent':0,'Cette semaine':1,'Ce mois-ci':2};
 const pdate=s=>{const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?new Date(+m[3],m[2]-1,+m[1]):null;};
 let showAll=false;
+const RK='mj-reponses';
+const getR=()=>{try{return JSON.parse(store.get(RK)||'{}')||{};}catch(e){return{};}};
+const setR=o=>store.set(RK,JSON.stringify(o));
 function drawTasks(){
-  const t0=new Date();t0.setHours(0,0,0,0);
-  const L=(D.taches||[]).map(x=>({...x,due:pdate(x.echeance)})).sort((a,b)=>((a.due&&a.due<t0)?0:1)-((b.due&&b.due<t0)?0:1)||(prio[a.priorite]??3)-(prio[b.priorite]??3)||(a.due||9e15)-(b.due||9e15));
+  const t0=new Date(),R=getR();t0.setHours(0,0,0,0);
+  // nettoyage : réponse envoyée et prise en compte (tâche disparue ou note posée après l'envoi)
+  const rows=new Set((D.taches||[]).map(x=>String(x.ligne)));const up=new Date(D.updated);
+  for(const k of Object.keys(R)){const r=R[k];if(r.sent&&up>new Date(r.sent)&&(!rows.has(k)||r.v==='pas'))delete R[k];}
+  setR(R);
+  const L=(D.taches||[]).map(x=>({...x,due:pdate(x.echeance)})).filter(x=>!(R[x.ligne]&&R[x.ligne].v==='fait'&&R[x.ligne].sent)).sort((a,b)=>((a.due&&a.due<t0)?0:1)-((b.due&&b.due<t0)?0:1)||(prio[a.priorite]??3)-(prio[b.priorite]??3)||(a.due||9e15)-(b.due||9e15));
   const sheet=safeUrl(D.tachesUrl);
-  let h=L.length?(showAll?L:L.slice(0,5)).map(x=>{const late=x.due&&x.due<t0?Math.round((t0-x.due)/864e5):0;
-    return `<div class="task"><div>${esc(x.tache)}</div><div class="p">${esc(x.projet)}${x.priorite?' · '+esc(x.priorite):''}${x.due?' · '+(late?`<span class="late">en retard de ${late} j</span>`:'pour le '+x.due.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})):''}</div></div>`;}).join(''):'<p class="empty">Tout est fait.</p>';
-  h+='<div>'+(L.length>5?`<button class="lnk" id="more">${showAll?'Réduire':`Voir les ${L.length} tâches`}</button>`:'')+(sheet?`<a class="lnk" href="${esc(sheet)}" target="_blank" rel="noopener">Cocher dans le fichier</a>`:'')+'</div>';
+  let h=L.length?(showAll?L:L.slice(0,5)).map(x=>{const late=x.due&&x.due<t0?Math.round((t0-x.due)/864e5):0,r=R[x.ligne];
+    const st=r?(r.v==='fait'?'<span class="tg ok">Fait</span>':'<span class="tg ko">Pas fait</span>')+(r.sent?' <small class="note">envoyé</small>':' <small class="note">à envoyer</small>'):'';
+    return `<div class="task${r&&r.v==='fait'?' dn':''}"><div>${esc(x.tache)}</div><div class="p">${esc(x.projet)}${x.priorite?' · '+esc(x.priorite):''}${x.due?' · '+(late?`<span class="late">en retard de ${late} j</span>`:'pour le '+x.due.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})):''}${x.notes&&/^pas fait/i.test(x.notes)?' · '+esc(x.notes):''}</div>
+      <div class="ans">${st||''}<button class="ab y${r&&r.v==='fait'?' on':''}" data-l="${esc(x.ligne)}" data-v="fait">Fait</button><button class="ab n${r&&r.v==='pas'?' on':''}" data-l="${esc(x.ligne)}" data-v="pas">Pas fait</button></div></div>`;}).join(''):'<p class="empty">Tout est fait.</p>';
+  const pend=Object.entries(R).filter(([,r])=>!r.sent);
+  if(pend.length&&D.retourMail){const dt=new Date().toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+    const body=`Réponses Ma journée – ${dt}\n`+pend.map(([l,r])=>`L${l} | ${r.v==='fait'?'FAIT':'PAS FAIT'} | ${r.t}`).join('\n')+'\n';
+    const href='mailto:'+encodeURIComponent(D.retourMail)+'?subject='+encodeURIComponent('[Ma journée] Tâches')+'&body='+encodeURIComponent(body);
+    h+=`<div class="sendbar"><span>${pend.length} réponse${pend.length>1?'s':''} à envoyer</span><a class="send" id="sendR" href="${esc(href)}">Envoyer</a></div><p class="note">L'envoi ouvre un mail déjà rempli : appuie sur Envoyer. Ton fichier est mis à jour à 7h ou 19h45.</p>`;}
+  h+='<div>'+(L.length>5?`<button class="lnk" id="more">${showAll?'Réduire':`Voir les ${L.length} tâches`}</button>`:'')+(sheet?`<a class="lnk" href="${esc(sheet)}" target="_blank" rel="noopener">Ouvrir le fichier</a>`:'')+'</div>';
   $('taches').innerHTML=h;}
 function drawMails(){const M=D.mails||[];
   $('mails').innerHTML=M.length?M.slice(0,5).map(m=>{const u=safeUrl(m.lien),i=`<div class="s">${esc(m.objet||'(sans objet)')}</div><div class="f">${esc(m.de)}</div>`;
     return u?`<a class="mail" href="${esc(u)}" target="_blank" rel="noopener">${i}</a>`:`<div class="mail">${i}</div>`;}).join(''):'<p class="empty">Aucun mail non lu.</p>';}
 
 $('week').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)setDay(b.dataset.k);});
-$('taches').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;drawTasks();}});
+$('taches').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;drawTasks();return;}
+  if(e.target.id==='sendR'){const R=getR(),now=new Date().toISOString();for(const k in R)if(!R[k].sent)R[k].sent=now;setR(R);setTimeout(drawTasks,600);return;}
+  const b=e.target.closest('.ab');if(!b)return;const R=getR(),l=b.dataset.l,x=(D.taches||[]).find(t=>String(t.ligne)===l);if(!x)return;
+  if(R[l]&&R[l].v===b.dataset.v&&!R[l].sent)delete R[l];else R[l]={v:b.dataset.v,t:String(x.tache).slice(0,80)};setR(R);drawTasks();});
 const shift=d=>{const L=keys(),k=iso(day),i=d<0?L.filter(x=>x<k).pop():L.find(x=>x>k);if(i)setDay(i);};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('today').onclick=()=>setDay(keys().includes(iso(new Date()))?iso(new Date()):pickDefault());
