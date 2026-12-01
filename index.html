@@ -85,7 +85,10 @@ h2{font-size:26px;margin:0 0 10px;font-weight:700}
 
 .tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
 .tabs .wrap{display:flex;gap:6px}
-.tabs button{min-height:48px;border:0;background:none;padding:0 14px;font:600 17px "Barlow Condensed",Barlow,sans-serif;color:var(--mute);border-bottom:3px solid transparent}
+.tabs button{min-height:48px;border:0;background:none;padding:6px 14px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;font:600 17px "Barlow Condensed",Barlow,sans-serif;color:var(--mute);border-bottom:3px solid transparent}
+.tabs .ti{font-size:20px;line-height:1}
+.tabs button{white-space:nowrap}
+@media (max-width:480px){.tabs .wrap{gap:0;justify-content:space-between}.tabs button{padding:6px 6px 4px;font-size:15.5px}}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .wx{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;margin:4px 0 0 6px;background:color-mix(in srgb,var(--turq) 16%,transparent);color:var(--turqT);white-space:nowrap}
 .warn{font-size:14px;color:var(--accT);font-weight:600}
@@ -191,10 +194,10 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 </div></header>
 
 <nav class="tabs" aria-label="Vues"><div class="wrap" role="tablist">
-  <button role="tab" id="tJour" aria-selected="true" aria-controls="vJour">Ma journée</button>
-  <button role="tab" id="tAct" aria-selected="false" aria-controls="vAct">Mon activité</button>
-  <button role="tab" id="tFi" aria-selected="false" aria-controls="vFi" hidden>Finances</button>
-  <button role="tab" id="tAv" aria-selected="false" aria-controls="vAv" hidden>Avent</button>
+  <button role="tab" id="tJour" aria-selected="true" aria-controls="vJour"><span class="ti" aria-hidden="true">📅</span>Ma journée</button>
+  <button role="tab" id="tAct" aria-selected="false" aria-controls="vAct"><span class="ti" aria-hidden="true">👟</span>Mon activité</button>
+  <button role="tab" id="tFi" aria-selected="false" aria-controls="vFi" hidden><span class="ti" aria-hidden="true">💰</span>Finances</button>
+  <button role="tab" id="tAv" aria-selected="false" aria-controls="vAv" hidden><span class="ti" aria-hidden="true">🎅</span>Avent</button>
 </div></nav>
 <div id="vJour" role="tabpanel" aria-labelledby="tJour">
 <section class="band" aria-label="Profil de la journée"><div class="wrap">
