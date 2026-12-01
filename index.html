@@ -130,6 +130,13 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 .rk{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
 .rk:first-child{border-top:0}.rk .n2{color:var(--mute);font-weight:700}.rk .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.avdays{grid-template-columns:repeat(8,minmax(0,1fr));height:auto;row-gap:12px}.avdays div{height:70px}}
+.week{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-bottom:22px}
+.week button{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 2px;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px;color:var(--mute);line-height:1.2}
+.week button b{font:700 20px "Barlow Condensed",Barlow,sans-serif;color:var(--ink)}
+.week button i{font-style:normal;font-weight:600;color:var(--ink)}
+.week button[aria-current=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
+.week button.we{opacity:.85}
+@media(max-width:600px){.week{gap:4px}.week button{padding:6px 0;font-size:11px}.week button b{font-size:18px}.week button i{font-size:10px}}
 /* écran du code */
 .lock{min-height:100svh;display:grid;place-items:center;color:var(--ink);padding:24px}
 .lock form{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-radius:20px;padding:26px;box-shadow:0 20px 50px rgba(0,20,45,.25)}
@@ -178,6 +185,7 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 </div></nav>
 <div id="vJour" role="tabpanel" aria-labelledby="tJour">
 <section class="band" aria-label="Profil de la journée"><div class="wrap">
+  <div class="week" id="week" role="group" aria-label="La semaine"></div>
   <div class="strip" id="strip"></div>
   <div class="ticks" id="ticks"></div>
   <div class="legend"><span><i style="background:var(--acc)"></i>Coaching / rendez-vous</span><span><i style="background:var(--turq)"></i>Entraînement perso</span><span><i style="background:var(--grey)"></i>Perso</span></div>
@@ -261,8 +269,8 @@ async function decrypt(p,code){
 async function fetchPack(){const r=await fetch('data.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('nodata');return r.json();}
 
 function kind(t){t=t.toLowerCase();
-  if(/training|entra[iî]n|footing|sortie longue|fractionn/.test(t))return['moi','Entraînement perso'];
-  if(/dentiste|docteur|\bdr\b|m[ée]decin|kin[ée]|ost[ée]o|bébé|nageur|banque|garage|perso/.test(t))return['perso','Perso'];
+  if(/renfo perso|training orange|entra[iî]nement perso|footing|sortie longue|fractionn/.test(t))return['moi','Entraînement perso'];
+  if(/cr[èe]che|m[ée]lia|repas|dentiste|docteur|\bdr\b|m[ée]decin|kin[ée]|ost[ée]o|bébé|nageur|banque|garage|perso/.test(t))return['perso','Perso'];
   return['coach','Coaching / rendez-vous'];}
 function note(e,all){const n=[];if(/asso\s*volx/i.test(e.t)&&e.s.getDay()===2&&e.s.getHours()===11&&e.s.getMinutes()===45)n.push('Trajet inclus · le cours commence à 12h30');
   const ov=(all||[]).filter(o=>o!==e&&!o.all&&o.s<e.e&&o.e>e.s);if(ov.length)n.push('Chevauche : '+ov.map(o=>o.t).join(', '));if(e.src==='mps')n.push("Ma P'tite Salle");if(e.lieu)n.push(e.lieu);return n.join(' · ');}
@@ -274,20 +282,29 @@ function pickDefault(){const t=iso(new Date()),k=keys(),tm=new Date();tm.setDate
   if((new Date().getHours()*60+new Date().getMinutes())>=1185&&k.includes(iso(tm)))return iso(tm);return k.includes(t)?t:(k.find(x=>x>t)||k[k.length-1]||t);}
 function setDay(k){const [y,m,d]=k.split('-').map(Number);day=new Date(y,m-1,d);render();}
 
+
+function drawWeek(k){const L=keys(),t=iso(new Date());
+  $('week').innerHTML=L.map(x=>{const dt=new Date(x+'T12:00:00'),dd=D.days[x]||{},n=(dd.events||[]).length,w=dt.getDay();
+    return `<button data-k="${x}" aria-current="${x===k}" class="${w===0||w===6?'we':''}">${dt.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')}${x===t?' ·':''}<b>${dt.getDate()}</b><i>${n?n+' rdv':'libre'}</i></button>`;}).join('');}
 function render(){
   const k=iso(day),dd=D.days[k]||{events:[]},list=keys(),now=new Date();
+  drawWeek(k);
   $('num').textContent=pad(day.getDate());
   $('dname').textContent=day.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   $('today').setAttribute('aria-pressed',String(isToday()));
   $('prev').disabled=!list.some(x=>x<k);$('next').disabled=!list.some(x=>x>k);
   let x='';for(let h=H0;h<=H1;h+=2)x+=`<span style="left:${(h-H0)/(H1-H0)*100}%">${h}h</span>`;$('ticks').innerHTML=x;
-  events=(dd.events||[]).map(e=>({...e,t:String(e.t||'Sans titre').trim(),s:new Date(e.allDay?k+'T00:00:00':e.start),e:new Date(e.allDay?k+'T23:59:00':e.end),all:!!e.allDay})).map(e=>({...e,k:kind(e.t)})).sort((a,b)=>a.s-b.s);
+  const d0=new Date(k+'T00:00:00'),d1=new Date(d0);d1.setDate(d1.getDate()+1);
+  events=(dd.events||[]).map(e=>{const t=String(e.t||'Sans titre').trim();if(e.allDay)return{...e,t,s:d0,e:new Date(k+'T23:59:00'),all:true};
+    const s0=new Date(e.start),e0=new Date(e.end);if(s0<d0||e0>d1){const f=x=>x.toLocaleDateString('fr-FR',{weekday:'short'})+' '+hm(x);return{...e,t:t+' ('+f(s0)+' → '+f(e0)+')',s:d0,e:new Date(k+'T23:59:00'),all:true,busy:[new Date(Math.max(s0,d0)),new Date(Math.min(e0,d1))]};}
+    return{...e,t,s:s0,e:e0,all:false};}).map(e=>({...e,k:kind(e.t)})).sort((a,b)=>a.s-b.s);
   const timed=events.filter(e=>!e.all),all=events.filter(e=>e.all);
   let s='';timed.forEach((e,i)=>{const l=pos(e.s),w=Math.max(.8,pos(e.e)-l);s+=`<div class="blk ${e.k[0]}${isToday()&&e.e<now?' past':''}" style="left:${l}%;width:${w}%;height:${46+(i%2)*18}px"></div>`;});
   if(isToday()&&now.getHours()>=H0&&now.getHours()<H1)s+=`<div class="now" style="left:${pos(now)}%"></div>`;
   $('strip').innerHTML=s;
   const free=[];let cur=new Date(day);cur.setHours(7,0,0,0);const lim=new Date(day);lim.setHours(21,0,0,0);
-  for(const e of timed){if(e.s-cur>=36e5&&cur<lim)free.push([new Date(cur),new Date(Math.min(e.s,lim))]);if(e.e>cur)cur=new Date(e.e);}
+  const occ=[...timed.map(e=>[e.s,e.e]),...all.filter(e=>e.busy).map(e=>e.busy)].sort((a,b)=>a[0]-b[0]);
+  for(const [a,b] of occ){if(a-cur>=36e5&&cur<lim)free.push([new Date(cur),new Date(Math.min(a,lim))]);if(b>cur)cur=new Date(b);}
   if(lim-cur>=36e5)free.push([cur,lim]);
   const fr=free.filter(f=>!isToday()||f[1]>now);
   $('free').innerHTML=fr.length?'<b>Créneaux libres :</b> '+fr.map(f=>`${hm(f[0])}–${hm(f[1])}`).join(' · '):"<b>Pas de créneau libre d'une heure</b> entre 7h et 21h.";
@@ -332,7 +349,7 @@ function extras(e,list,dd){
     if(t){const gap=Math.round((e.s-prev.e)/6e4);if(gap<t)out.warn.push(`Trajet serré : environ ${t} min depuis ${a}, ${gap} min entre les deux`);else if(gap<t+15)out.info.push(`Trajet environ ${t} min depuis ${a}`);}}
   return out;}
 function drawMeteo(dd){const M=dd.meteo,H=(M?.heures||[]).filter(x=>x.h>=6&&x.h<=21);
-  if(!H.length){$('meteo').innerHTML='<p class="empty">Pas de météo pour ce jour.</p>';return;}
+  if(!H.length){$('meteo').innerHTML='<p class="empty">La météo heure par heure arrive la veille.</p>';return;}
   const ts=H.map(x=>Number(x.t)),rain=H.filter(x=>Number(x.proba)>=40);
   let h=`<div class="facts" style="margin:0"><span>De <b>${Math.min(...ts)}°</b> à <b>${Math.max(...ts)}°</b></span>${M.lever?`<span>Lever <b>${esc(M.lever)}</b></span>`:''}${M.coucher?`<span>Coucher <b>${esc(M.coucher)}</b></span>`:''}</div>`;
   h+=rain.length?`<div class="warn" style="margin-top:6px">Pluie probable vers ${rain.map(x=>x.h+'h').join(', ')}</div>`:'<div class="note" style="margin-top:6px">Pas de pluie prévue.</div>';
@@ -340,7 +357,7 @@ function drawMeteo(dd){const M=dd.meteo,H=(M?.heures||[]).filter(x=>x.h>=6&&x.h<
   $('meteo').innerHTML=h;}
 function drawNolio(k){const N=D.nolio;if(!N){$('nolio').innerHTML='<p class="empty">Pas encore synchronisé.</p>';return;}
   const J=(N.jour||{})[k]||[],F=N.faites||[],Ms=N.messages||[];let h='';
-  h+=J.length?J.map(a=>`<div class="ath"><div class="n">${esc(a.athlete)}</div><div class="p">${esc(a.seance)}${a.duree?' · '+esc(a.duree):''}${a.distance?' · '+esc(a.distance):''}</div></div>`).join(''):'<p class="empty">Aucune séance prévue pour tes athlètes ce jour-là.</p>';
+  h+=J.length?J.map(a=>`<div class="ath"><div class="n">${esc(a.athlete)}${a.course?' <span class="wx" style="background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--accT)">Course</span>':''}</div><div class="p">${esc(a.seance)}${a.duree?' · '+esc(a.duree):''}${a.distance?' · '+esc(a.distance):''}</div></div>`).join(''):'<p class="empty">Aucune séance prévue pour tes athlètes ce jour-là.</p>';
   if(F.length)h+='<div class="sub">Fait récemment</div>'+F.map(a=>`<div class="ath"><div class="n">${esc(a.athlete)}</div><div class="p">${esc(a.seance)}${a.duree?' · '+esc(a.duree):''}${a.distance?' · '+esc(a.distance):''}${a.rpe?' · RPE '+esc(a.rpe):''}</div>${a.commentaire?`<div class="p" style="color:var(--ink)">« ${esc(a.commentaire)} »</div>`:''}</div>`).join('');
   if(Ms.length)h+=`<div class="warn" style="margin-top:10px">Message non lu : ${Ms.map(m=>esc(m.athlete)).join(', ')}</div>`;
   $('nolio').innerHTML=h;}
@@ -450,6 +467,7 @@ function drawMails(){const M=D.mails||[];
   $('mails').innerHTML=M.length?M.slice(0,5).map(m=>{const u=safeUrl(m.lien),i=`<div class="s">${esc(m.objet||'(sans objet)')}</div><div class="f">${esc(m.de)}</div>`;
     return u?`<a class="mail" href="${esc(u)}" target="_blank" rel="noopener">${i}</a>`:`<div class="mail">${i}</div>`;}).join(''):'<p class="empty">Aucun mail non lu.</p>';}
 
+$('week').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)setDay(b.dataset.k);});
 $('taches').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;drawTasks();}});
 const shift=d=>{const L=keys(),k=iso(day),i=d<0?L.filter(x=>x<k).pop():L.find(x=>x>k);if(i)setDay(i);};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
