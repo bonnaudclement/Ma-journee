@@ -92,6 +92,20 @@ h2{font-size:26px;margin:0 0 10px;font-weight:700}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .wx{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;margin:4px 0 0 6px;background:color-mix(in srgb,var(--turq) 16%,transparent);color:var(--turqT);white-space:nowrap}
 .warn{font-size:14px;color:var(--accT);font-weight:600}
+.wxcard{transition:background .5s}
+.wxcard[data-sky=sun]{background:linear-gradient(160deg,color-mix(in srgb,#f2932f 34%,var(--panel)),color-mix(in srgb,#d0a66e 16%,var(--panel)))}
+.wxcard[data-sky=part]{background:linear-gradient(160deg,color-mix(in srgb,#f2932f 20%,var(--panel)),color-mix(in srgb,#8c97a3 24%,var(--panel)))}
+.wxcard[data-sky=cloud]{background:linear-gradient(160deg,color-mix(in srgb,#8c97a3 34%,var(--panel)),color-mix(in srgb,#8c97a3 16%,var(--panel)))}
+.wxcard[data-sky=rain]{background:linear-gradient(160deg,color-mix(in srgb,#3f6d94 38%,var(--panel)),color-mix(in srgb,#2ca5ab 16%,var(--panel)))}
+.wxcard[data-sky=snow]{background:linear-gradient(160deg,color-mix(in srgb,#a9d8ec 45%,var(--panel)),color-mix(in srgb,#ffffff 20%,var(--panel)))}
+.wxcard[data-sky=wind]{background:linear-gradient(160deg,color-mix(in srgb,#2ca5ab 30%,var(--panel)),color-mix(in srgb,#8c97a3 16%,var(--panel)))}
+.wxcard[data-sky=night]{background:linear-gradient(160deg,color-mix(in srgb,#1b2a55 42%,var(--panel)),color-mix(in srgb,#3f4f86 20%,var(--panel)))}
+.wxtop{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.wxtop .ic{font-size:48px;line-height:1}
+.wxtop .lb{font:700 26px/1.05 "Barlow Condensed",Barlow,sans-serif}
+.wxtop .sb{font-size:14px;color:var(--mute)}
+.hours i{display:block;font-style:normal;font-size:18px;line-height:1.3}
+.hours div.cur{outline:2px solid var(--acc);outline-offset:-2px}
 .hours{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(44px,1fr);gap:4px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
 .hours div{text-align:center;font-size:13px;color:var(--mute);border-radius:8px;padding:6px 0;background:var(--bg)}
 .hours b{display:block;font-size:17px;color:var(--ink)}
@@ -211,7 +225,7 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 <main class="band" style="padding-top:0"><div class="wrap grid">
   <section aria-labelledby="hAg"><h2 id="hAg">Agenda</h2><div id="agenda"></div></section>
   <aside>
-    <div class="card"><h2>Météo à Gréoux</h2><div id="meteo"></div></div>
+    <div class="card wxcard" id="wxcard"><h2>Météo à Gréoux</h2><div id="meteo"></div></div>
     <div class="card"><h2>Forme</h2><div id="forme"></div></div>
     <div class="card wo"><h2>Ma séance</h2><div id="seance"></div></div>
     <div class="card"><h2>À faire</h2><div id="taches"></div></div>
@@ -382,13 +396,31 @@ function extras(e,list,dd){
   if(prev&&!/asso\s*volx/i.test(e.t)){const a=place(prev),b=place(e),t=a&&b?trip(a,b):null;
     if(t){const gap=Math.round((e.s-prev.e)/6e4);if(gap<t)out.warn.push(`Trajet serré : environ ${t} min depuis ${a}, ${gap} min entre les deux`);else if(gap<t+15)out.info.push(`Trajet environ ${t} min depuis ${a}`);}}
   return out;}
+function sky(x,M){const p=+x.proba||0,r=+x.pluie||0,t=+x.t,n=+x.neb||0,v=+x.vent||0,h=+x.h;
+  const lv=hhmm(M?.lever),cs=hhmm(M?.coucher),night=(lv?h<lv.getHours():h<8)||(cs?h>cs.getHours()||(h===cs.getHours()&&cs.getMinutes()<30):h>=17);
+  if((p>=50||r>=0.5)&&t<=1)return['snow','❄️','Neige possible'];
+  if(p>=50||r>=0.5)return['rain','🌧️','Pluie'];
+  if(p>=30)return['rain','🌦️','Averses possibles'];
+  if(v>=40)return['wind','💨','Venteux'];
+  if(night)return['night',n>=70?'☁️':'🌙',n>=70?'Nuit couverte':'Nuit claire'];
+  if(n>=70)return['cloud','☁️','Couvert'];
+  if(n>=30)return['part','⛅','Éclaircies'];
+  return['sun','☀️','Ensoleillé'];}
 function drawMeteo(dd){const M=dd.meteo,H=(M?.heures||[]).filter(x=>x.h>=6&&x.h<=21);
-  if(!H.length){$('meteo').innerHTML='<p class="empty">La météo heure par heure arrive la veille.</p>';return;}
+  if(!H.length){$('wxcard').removeAttribute('data-sky');$('meteo').innerHTML='<p class="empty">La météo heure par heure arrive la veille.</p>';return;}
+  const nowH=new Date().getHours(),today=isToday();let ref,sub;
+  if(today){ref=H.reduce((a,x)=>Math.abs(x.h-nowH)<Math.abs(a.h-nowH)?x:a,H[0]);sub=`${ref.h===nowH?'Maintenant':'Vers '+ref.h+'h'} · ${esc(ref.t)}° · ressenti ${esc(ref.ress)}°`;}
+  else{const dayH=H.filter(x=>sky(x,M)[0]!=='night');const pool=dayH.length?dayH:H;const order=['snow','rain','wind','cloud','part','sun','night'];
+    const cnt={};pool.forEach(x=>{const k=sky(x,M);cnt[k[0]]=cnt[k[0]]||[0,x];cnt[k[0]][0]++;});
+    const wet=order.slice(0,3).find(k=>cnt[k]);const k=wet||Object.keys(cnt).sort((a,b)=>cnt[b][0]-cnt[a][0])[0];ref=cnt[k][1];sub='Dans la journée';}
+  const S=sky(ref,M);$('wxcard').dataset.sky=S[0];
+  const ts0=H.map(x=>Number(x.t)),gel=Math.min(...ts0)<=0;
+  let top=`<div class="wxtop"><span class="ic" aria-hidden="true">${S[1]}</span><div><div class="lb">${S[2]}${gel?' · gelée':''}</div><div class="sb">${sub}</div></div></div>`;
   const ts=H.map(x=>Number(x.t)),rain=H.filter(x=>Number(x.proba)>=40);
   let h=`<div class="facts" style="margin:0"><span>De <b>${Math.min(...ts)}°</b> à <b>${Math.max(...ts)}°</b></span>${M.lever?`<span>Lever <b>${esc(M.lever)}</b></span>`:''}${M.coucher?`<span>Coucher <b>${esc(M.coucher)}</b></span>`:''}</div>`;
   h+=rain.length?`<div class="warn" style="margin-top:6px">Pluie probable vers ${rain.map(x=>x.h+'h').join(', ')}</div>`:'<div class="note" style="margin-top:6px">Pas de pluie prévue.</div>';
-  h+='<div class="hours">'+H.map(x=>`<div>${x.h}h<b>${esc(x.t)}°</b><span class="r">${Number(x.proba)>0?esc(x.proba)+' %':''}</span></div>`).join('')+'</div>';
-  $('meteo').innerHTML=h;}
+  h+='<div class="hours">'+H.map(x=>`<div${today&&x.h===nowH?' class="cur"':''}>${x.h}h<i aria-hidden="true">${sky(x,M)[1]}</i><b>${esc(x.t)}°</b><span class="r">${Number(x.proba)>0?esc(x.proba)+' %':''}</span></div>`).join('')+'</div>';
+  $('meteo').innerHTML=top+h;const hc=$('meteo').querySelector('.hours'),cc=hc.querySelector('.cur');if(cc)hc.scrollLeft=Math.max(0,cc.offsetLeft-hc.offsetLeft-8);}
 function drawNolio(k){const N=D.nolio;if(!N){$('nolio').innerHTML='<p class="empty">Pas encore synchronisé.</p>';return;}
   const J=(N.jour||{})[k]||[],F=N.faites||[],Ms=N.messages||[];let h='';
   h+=J.length?J.map(a=>`<div class="ath"><div class="n">${esc(a.athlete)}${a.course?' <span class="wx" style="background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--accT)">Course</span>':''}</div><div class="p">${esc(a.seance)}${a.duree?' · '+esc(a.duree):''}${a.distance?' · '+esc(a.distance):''}</div></div>`).join(''):'<p class="empty">Aucune séance prévue pour tes athlètes ce jour-là.</p>';
@@ -587,7 +619,12 @@ $('logout').onclick=()=>{store.del(KEY);D=null;$('code').value='';showLock('');}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const c=store.get(KEY);if(c)load(c);}});
 setInterval(()=>{if(D&&!document.hidden)render();},60000);
 const saved=store.get(KEY);if(saved)load(saved);else showLock('');
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+// Nouvelle version publiée : recharge l'appli toute seule (une fois).
+const APPV='mj-v10';
+async function checkUp(){try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=(t.match(/mj-v\d+/)||[])[0];
+  if(m&&m!==APPV&&sessionStorage.getItem('mj-up')!==m){sessionStorage.setItem('mj-up',m);const r=await navigator.serviceWorker?.getRegistration();await r?.update().catch(()=>{});location.reload();}}catch(e){}}
+checkUp();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUp();});
 }
 </script>
 </body>
