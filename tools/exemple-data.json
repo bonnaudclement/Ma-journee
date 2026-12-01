@@ -1,0 +1,183 @@
+{
+  "updated": "2026-01-05T05:17:00+01:00",
+  "mps": true,
+  "tachesUrl": "https://docs.google.com/spreadsheets/d/ID_DU_FICHIER/edit",
+  "recup": {
+    "pct": 85,
+    "niveau": "Récupéré"
+  },
+  "days": {
+    "2026-01-05": {
+      "events": [
+        {
+          "t": "Client A",
+          "start": "2026-01-05T08:00:00+01:00",
+          "end": "2026-01-05T09:00:00+01:00",
+          "src": "google"
+        },
+        {
+          "t": "Coaching ponctuel - Client B",
+          "start": "2026-01-05T10:00:00+01:00",
+          "end": "2026-01-05T10:30:00+01:00",
+          "src": "mps"
+        }
+      ],
+      "seance": [
+        {
+          "t": "Footing 45 min",
+          "duree": "0:45:00",
+          "distance": "8 km",
+          "charge": "60 TL"
+        }
+      ],
+      "sommeil": {
+        "score": 78,
+        "duree": "7h10"
+      },
+      "meteo": {
+        "lever": "08:05",
+        "coucher": "17:10",
+        "heures": [
+          {
+            "h": 8,
+            "t": 2,
+            "ress": 0,
+            "vent": 5,
+            "pluie": 0,
+            "proba": 0,
+            "neb": 20
+          }
+        ]
+      }
+    },
+    "2026-01-06": {
+      "events": [],
+      "seance": [],
+      "sommeil": null,
+      "meteo": {
+        "lever": "",
+        "coucher": "",
+        "heures": []
+      }
+    }
+  },
+  "taches": [
+    {
+      "projet": "Projet X",
+      "tache": "Tâche d'exemple",
+      "priorite": "Cette semaine",
+      "echeance": "09/01/2026",
+      "ligne": 2
+    }
+  ],
+  "mails": [
+    {
+      "objet": "Objet d'exemple",
+      "de": "Expéditeur",
+      "lien": "https://mail.google.com/mail/u/0/#inbox/ID"
+    }
+  ],
+  "nolio": {
+    "jour": {
+      "2026-01-05": [
+        {
+          "athlete": "Athlète A",
+          "seance": "Fractionné 6×1'",
+          "duree": "50 min",
+          "distance": "8 km"
+        }
+      ],
+      "2026-01-06": []
+    },
+    "faites": [
+      {
+        "athlete": "Athlète B",
+        "seance": "Sortie longue",
+        "date": "2026-01-04",
+        "duree": "1h30",
+        "distance": "15 km",
+        "rpe": 6,
+        "commentaire": "Bonnes sensations"
+      }
+    ],
+    "messages": [
+      {
+        "athlete": "Athlète A"
+      }
+    ]
+  },
+  "activite": {
+    "tableau": [
+      [
+        "MON ACTIVITÉ DE COACHING"
+      ],
+      [
+        "Mis à jour automatiquement – lundi 5 janvier 2026"
+      ],
+      [],
+      [
+        "CA du mois",
+        "",
+        "CA de l'année",
+        "",
+        "Reste à encaisser",
+        "",
+        "URSSAF à prévoir (année)"
+      ],
+      [
+        "100 €",
+        "",
+        "100 €",
+        "",
+        "0 €",
+        "",
+        "25 €"
+      ]
+    ],
+    "mpsRecap": [
+      [
+        "Mois",
+        "Séances",
+        "Inscrits",
+        "En attente",
+        "Coaching",
+        "€",
+        "Note"
+      ],
+      [
+        "Janvier 2026",
+        "2",
+        "1",
+        "1",
+        "0",
+        "65 €"
+      ],
+      [
+        "TOTAL",
+        "2",
+        "1",
+        "1",
+        "0",
+        "65 €"
+      ]
+    ],
+    "mpsLignes": [
+      [
+        "📅 JANVIER 2026"
+      ],
+      [
+        "essai (25 ou 40)",
+        "CLIENT C",
+        "03/01/2026",
+        "Attente",
+        "",
+        "",
+        "25 €"
+      ]
+    ],
+    "liens": {
+      "seances": "https://docs.google.com/spreadsheets/d/ID/edit",
+      "mps": "https://docs.google.com/spreadsheets/d/ID/edit"
+    }
+  }
+}
