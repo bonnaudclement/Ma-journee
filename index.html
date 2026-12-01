@@ -481,7 +481,7 @@ function drawTasks(){
   if(pend.length&&D.retourMail){const dt=new Date().toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
     const body=`Réponses Ma journée – ${dt}\n`+pend.map(([l,r])=>`L${l} | ${r.v==='fait'?'FAIT':'PAS FAIT'} | ${r.t}`).join('\n')+'\n';
     const href='mailto:'+encodeURIComponent(D.retourMail)+'?subject='+encodeURIComponent('[Ma journée] Tâches')+'&body='+encodeURIComponent(body);
-    h+=`<div class="sendbar"><span>${pend.length} réponse${pend.length>1?'s':''} à envoyer</span><a class="send" id="sendR" href="${esc(href)}">Envoyer</a></div><p class="note">L'envoi ouvre un mail déjà rempli : appuie sur Envoyer. Ton fichier est mis à jour à 7h ou 19h45.</p>`;}
+    h+=`<div class="sendbar"><span>${pend.length} réponse${pend.length>1?'s':''} à envoyer</span><a class="send" id="sendR" href="${esc(href)}">Envoyer</a></div><p class="note">L'envoi ouvre un mail déjà rempli : appuie sur Envoyer. Ton fichier est mis à jour à 7h, 12h et 19h45.</p>`;}
   h+='<div>'+(L.length>5?`<button class="lnk" id="more">${showAll?'Réduire':`Voir les ${L.length} tâches`}</button>`:'')+(sheet?`<a class="lnk" href="${esc(sheet)}" target="_blank" rel="noopener">Ouvrir le fichier</a>`:'')+'</div>';
   $('taches').innerHTML=h;}
 function drawMails(){const M=D.mails||[];
