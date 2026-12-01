@@ -41,6 +41,10 @@ h1{margin:6px 0 0;font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:
 .nav button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#14202b}
 .nav button:disabled{opacity:.45;cursor:default}
 .sum{margin-top:10px;font-weight:600}
+.upd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.upd button{height:40px;border:2px solid #fff;background:rgba(8,30,58,.18);border-radius:10px;font-weight:600;padding:0 14px;color:#fff;text-shadow:none;backdrop-filter:blur(4px)}
+.upd button:disabled{opacity:.6;cursor:default}
+.upd .st{opacity:.95}
 .strip{position:relative;height:74px;margin-top:20px;border-bottom:2px solid var(--ink)}
 .blk{position:absolute;bottom:0;border-radius:6px 6px 0 0;background:var(--acc)}
 .blk.moi{background:var(--turq)}.blk.perso{background:var(--grey)}.blk.past{opacity:.35}
@@ -206,6 +210,7 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
     </div>
   </div>
   <div class="sum" id="sum"></div>
+  <div class="upd"><button id="upd" type="button">↻ Mettre à jour</button><span class="st" id="updSt" role="status" aria-live="polite"></span></div>
 </div></header>
 
 <nav class="tabs" aria-label="Vues"><div class="wrap" role="tablist">
@@ -626,11 +631,17 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input'))return;if(e
 function showLock(msg){$('app').hidden=true;$('lock').hidden=false;$('lockMsg').textContent=msg||'';}
 async function load(code,first){
   let pack;
-  try{pack=await fetchPack();}catch(e){if(D)return;showLock(e.message==='nodata'?"Pas encore de données : la première mise à jour arrive à 7h ou 19h45.":'Pas de connexion, réessaie.');return;}
+  try{pack=await fetchPack();}catch(e){if(D)return false;showLock(e.message==='nodata'?"Pas encore de données : la première mise à jour arrive à 7h ou 19h45.":'Pas de connexion, réessaie.');return;}
   try{D=await decrypt(pack,code);}catch(e){store.del(KEY);showLock(first?'Code incorrect.':'Le code a changé : tape le nouveau.');return;}
   store.set(KEY,code);$('lock').hidden=true;$('app').hidden=false;
-  const keep=day&&D.days[iso(day)]?iso(day):pickDefault();setDay(keep);setView(hv());
+  const keep=day&&D.days[iso(day)]?iso(day):pickDefault();setDay(keep);setView(hv());updLabel();return true;
 }
+function updLabel(t){if(!D)return;const u=new Date(D.updated),td=iso(u)===iso(new Date());
+  $('updSt').textContent=(t?t+' · ':'')+'Données de '+(td?'':u.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})+' ')+hm(u);}
+$('upd').onclick=async()=>{const c=store.get(KEY);if(!c)return;const b=$('upd'),before=D&&D.updated;b.disabled=true;$('updSt').textContent='Vérification…';
+  checkUp();const ok=await load(c);b.disabled=false;
+  if(ok===false){$('updSt').textContent='Pas de connexion, réessaie.';return;}
+  updLabel(D&&D.updated!==before?'✓ Nouvelles infos':'Rien de nouveau');};
 $('lockForm').addEventListener('submit',e=>{e.preventDefault();$('lockMsg').textContent='Ouverture…';load($('code').value.trim(),true);});
 $('reload').onclick=()=>{const c=store.get(KEY);if(c)load(c);};
 $('logout').onclick=()=>{store.del(KEY);D=null;$('code').value='';showLock('');};
@@ -639,7 +650,7 @@ setInterval(()=>{if(D&&!document.hidden)render();},60000);
 const saved=store.get(KEY);if(saved)load(saved);else showLock('');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 // Nouvelle version publiée : recharge l'appli toute seule (une fois).
-const APPV='mj-v11';
+const APPV='mj-v12';
 async function checkUp(){try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=(t.match(/mj-v\d+/)||[])[0];
   if(m&&m!==APPV&&sessionStorage.getItem('mj-up')!==m){sessionStorage.setItem('mj-up',m);const r=await navigator.serviceWorker?.getRegistration();await r?.update().catch(()=>{});location.reload();}}catch(e){}}
 checkUp();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUp();});
