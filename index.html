@@ -337,6 +337,12 @@ const DKEY='mj-fait';function getDone(){try{return JSON.parse(store.get(DKEY)||'
 function setDone(o){const lim=iso(new Date(Date.now()-40*864e5));for(const k in o)if(k.slice(0,10)<lim)delete o[k];store.set(DKEY,JSON.stringify(o));}
 const evId=(k,e)=>k+'|'+(e.all?'jour':hm(e.s))+'|'+e.t;
 const ckBtn=(id,on,t)=>`<button class="ck" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc((on?'Fait : ':'Marquer comme fait : ')+t)}">✓</button>`;
+function sendDone(){const o=getDone(),P=Object.keys(o).filter(id=>o[id]===1&&kind(id.split('|').slice(2).join('|'))[0]==='coach').sort();
+  const n2=Object.keys(o).filter(id=>o[id]===2&&id.startsWith(iso(day))&&kind(id.split('|').slice(2).join('|'))[0]==='coach').length;
+  if(!P.length||!D.retourMail)return n2?`<p class="note" style="margin-top:10px">✓ ${n2} séance${n2>1?'s':''} envoyée${n2>1?'s':''} pour ton fichier Séances &amp; Recettes.</p>`:'';
+  const body=`Séances faites – Ma journée – ${new Date().toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}\n`+P.map(id=>{const [d,h,...t]=id.split('|');return `${d} | ${h} | ${t.join('|')} | FAIT`;}).join('\n')+'\n';
+  const href='mailto:'+encodeURIComponent(D.retourMail)+'?subject='+encodeURIComponent('[Ma journée] Séances')+'&body='+encodeURIComponent(body);
+  return `<div class="sendbar"><span>${P.length} séance${P.length>1?'s':''} cochée${P.length>1?'s':''} à envoyer</span><a class="send" id="sendS" href="${esc(href)}">Envoyer</a></div><p class="note">Ça ouvre un mail déjà rempli : appuie sur Envoyer. Au suivi de 20h13, je te demande seulement le paiement et les détails de ces séances, puis je les note dans ton fichier.</p>`;}
 const isToday=()=>iso(day)===iso(new Date());
 const keys=()=>Object.keys(D?.days||{}).sort();
 const pos=d=>Math.max(0,Math.min(100,((d.getHours()+d.getMinutes()/60)-H0)/(H1-H0)*100));
@@ -379,7 +385,7 @@ function render(){
     const n=note(e,timed),x=extras(e,timed,dd),inf=[n,...x.info].filter(Boolean).join(' · ');
     const id=evId(k,e),on=!!DN[id];
     return `<div class="ev${on?' done':past?' past':''}${c?' cur':''}${e===nxt&&!c?' next':''}"><div><div class="big">${hm(e.s)}</div><div class="end">→ ${hm(e.e)}</div></div><div><div class="t">${esc(e.t)}${live}</div><span class="tag ${e.k[0]}"><b></b>${esc(e.k[1])} · ${dur(Math.round((e.e-e.s)/6e4))}</span>${x.wx?`<span class="wx">${esc(x.wx)}</span>`:''}${inf?`<div class="note">${esc(inf)}</div>`:''}${x.warn.map(t=>`<div class="warn">${esc(t)}</div>`).join('')}</div>${ckBtn(id,on,e.t)}</div>`;}).join('');
-  $('agenda').innerHTML=a||"<p class=\"empty\">Rien à l'agenda ce jour-là.</p>";
+  $('agenda').innerHTML=(a||"<p class=\"empty\">Rien à l'agenda ce jour-là.</p>")+sendDone();
   if(!events.length){$('headline').textContent='Journée libre';$('sum').textContent="Aucun rendez-vous dans l'agenda.";}
   else{const busy=timed.reduce((m,e)=>m+(e.e-e.s)/6e4,0);
     if(isToday()){const c=timed.find(e=>e.s<=now&&e.e>now);$('headline').textContent=c?`En ce moment : ${c.t}`:nxt?`Prochain : ${nxt.t} à ${hm(nxt.s)}`:'Journée bouclée';}
@@ -627,7 +633,8 @@ function drawMails(){const M=D.mails||[];
     if(m.action)i+=`<div class="f" style="color:var(--accT)">→ ${esc(m.action)}</div>`;
     return u?`<a class="mail" href="${esc(u)}" target="_blank" rel="noopener">${i}</a>`:`<div class="mail">${i}</div>`;}).join(''):'<p class="empty">Aucun mail non lu.</p>';}
 
-$('agenda').addEventListener('click',e=>{const b=e.target.closest('.ck');if(!b)return;const o=getDone(),id=b.dataset.id;if(o[id])delete o[id];else o[id]=1;setDone(o);render();});
+$('agenda').addEventListener('click',e=>{if(e.target.id==='sendS'){const o=getDone();for(const k in o)if(o[k]===1)o[k]=2;setDone(o);setTimeout(render,600);return;}
+  const b=e.target.closest('.ck');if(!b)return;const o=getDone(),id=b.dataset.id;if(o[id])delete o[id];else o[id]=1;setDone(o);render();});
 $('week').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)setDay(b.dataset.k);});
 $('taches').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;drawTasks();return;}
   if(e.target.id==='sendR'){const R=getR(),now=new Date().toISOString();for(const k in R)if(!R[k].sent)R[k].sent=now;setR(R);setTimeout(drawTasks,600);return;}
@@ -660,7 +667,7 @@ setInterval(()=>{if(D&&!document.hidden)render();},60000);
 const saved=store.get(KEY);if(saved)load(saved);else showLock('');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 // Nouvelle version publiée : recharge l'appli toute seule (une fois).
-const APPV='mj-v13';
+const APPV='mj-v14';
 async function checkUp(){try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=(t.match(/mj-v\d+/)||[])[0];
   if(m&&m!==APPV&&sessionStorage.getItem('mj-up')!==m){sessionStorage.setItem('mj-up',m);const r=await navigator.serviceWorker?.getRegistration();await r?.update().catch(()=>{});location.reload();}}catch(e){}}
 checkUp();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUp();});
