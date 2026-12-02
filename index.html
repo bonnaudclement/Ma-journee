@@ -57,7 +57,7 @@ h1{margin:6px 0 0;font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:
 .free{font-size:15px;margin-top:8px}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
 h2{font-size:26px;margin:0 0 10px;font-weight:700}
-.ev{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;gap:14px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
 .ev .big{font-size:34px;font-weight:600;line-height:1;white-space:nowrap}
 .ev .end{color:var(--mute);font-size:14px;white-space:nowrap}
 .ev .t{font-size:23px;font-weight:600;line-height:1.15}
@@ -65,7 +65,10 @@ h2{font-size:26px;margin:0 0 10px;font-weight:700}
 .tag b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--acc)}
 .tag.moi b{background:var(--turq)}.tag.perso b{background:var(--grey)}
 .note{font-size:14px;color:var(--mute)}
-.ev.past{opacity:.45}.ev.cur .big,.ev.next .big{color:var(--accT)}
+.ev.past{opacity:.45}
+.ck{width:44px;height:44px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:transparent;font-size:24px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.ck[aria-pressed=true]{background:var(--turq);border-color:var(--turq);color:#fff}
+.ev.done{opacity:1}.ev.done .t{text-decoration:line-through;text-decoration-thickness:2px;color:var(--mute)}.ev.done .big{color:var(--mute)}.ev.cur .big,.ev.next .big{color:var(--accT)}
 .live{font-size:13px;font-weight:700;color:var(--accT);margin-left:8px;white-space:nowrap}
 .card{background:var(--panel);border-radius:14px;padding:18px;margin-bottom:18px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -182,7 +185,7 @@ table.t2{width:100%;border-collapse:collapse;font-size:15px}
 .lock .msg{min-height:24px;font-weight:600;margin-top:10px}
 [hidden]{display:none!important}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.ev{grid-template-columns:80px minmax(0,1fr);gap:10px}.ev .big{font-size:26px}.ticks span:nth-child(even){display:none}.strip{height:60px}}
+@media(max-width:600px){.ev{grid-template-columns:72px minmax(0,1fr) 44px;gap:10px}.ev .big{font-size:26px}.ticks span:nth-child(even){display:none}.strip{height:60px}}
 </style>
 </head>
 <body>
@@ -330,6 +333,10 @@ function kind(t){t=t.toLowerCase();
   return['coach','Coaching / rendez-vous'];}
 function note(e,all){const n=[];if(/asso\s*volx/i.test(e.t)&&e.s.getDay()===2&&e.s.getHours()===11&&e.s.getMinutes()===45)n.push('Trajet inclus · le cours commence à 12h30');
   const ov=(all||[]).filter(o=>o!==e&&!o.all&&o.s<e.e&&o.e>e.s);if(ov.length)n.push('Chevauche : '+ov.map(o=>o.t).join(', '));if(e.src==='mps')n.push("Ma P'tite Salle");if(e.lieu)n.push(e.lieu);return n.join(' · ');}
+const DKEY='mj-fait';function getDone(){try{return JSON.parse(store.get(DKEY)||'{}')}catch(e){return{}}}
+function setDone(o){const lim=iso(new Date(Date.now()-40*864e5));for(const k in o)if(k.slice(0,10)<lim)delete o[k];store.set(DKEY,JSON.stringify(o));}
+const evId=(k,e)=>k+'|'+(e.all?'jour':hm(e.s))+'|'+e.t;
+const ckBtn=(id,on,t)=>`<button class="ck" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc((on?'Fait : ':'Marquer comme fait : ')+t)}">✓</button>`;
 const isToday=()=>iso(day)===iso(new Date());
 const keys=()=>Object.keys(D?.days||{}).sort();
 const pos=d=>Math.max(0,Math.min(100,((d.getHours()+d.getMinutes()/60)-H0)/(H1-H0)*100));
@@ -365,11 +372,13 @@ function render(){
   const fr=free.filter(f=>!isToday()||f[1]>now);
   $('free').innerHTML=fr.length?'<b>Créneaux libres :</b> '+fr.map(f=>`${hm(f[0])}–${hm(f[1])}`).join(' · '):"<b>Pas de créneau libre d'une heure</b> entre 7h et 21h.";
   const nxt=isToday()?timed.find(e=>e.e>now):null;
-  let a=all.map(e=>`<div class="ev"><div class="big" style="font-size:20px">Journée</div><div><div class="t">${esc(e.t)}</div></div></div>`).join('');
+  const DN=getDone();
+  let a=all.map(e=>{const id=evId(k,e),on=!!DN[id];return `<div class="ev${on?' done':''}"><div class="big" style="font-size:20px">Journée</div><div><div class="t">${esc(e.t)}</div></div>${ckBtn(id,on,e.t)}</div>`;}).join('');
   a+=timed.map(e=>{const past=isToday()&&e.e<now,c=isToday()&&e.s<=now&&e.e>now;let live='';
     if(c)live='<span class="live">en cours</span>';else if(e===nxt)live=`<span class="live">dans ${dur(Math.round((e.s-now)/6e4))}</span>`;
     const n=note(e,timed),x=extras(e,timed,dd),inf=[n,...x.info].filter(Boolean).join(' · ');
-    return `<div class="ev${past?' past':''}${c?' cur':''}${e===nxt&&!c?' next':''}"><div><div class="big">${hm(e.s)}</div><div class="end">→ ${hm(e.e)}</div></div><div><div class="t">${esc(e.t)}${live}</div><span class="tag ${e.k[0]}"><b></b>${esc(e.k[1])} · ${dur(Math.round((e.e-e.s)/6e4))}</span>${x.wx?`<span class="wx">${esc(x.wx)}</span>`:''}${inf?`<div class="note">${esc(inf)}</div>`:''}${x.warn.map(t=>`<div class="warn">${esc(t)}</div>`).join('')}</div></div>`;}).join('');
+    const id=evId(k,e),on=!!DN[id];
+    return `<div class="ev${on?' done':past?' past':''}${c?' cur':''}${e===nxt&&!c?' next':''}"><div><div class="big">${hm(e.s)}</div><div class="end">→ ${hm(e.e)}</div></div><div><div class="t">${esc(e.t)}${live}</div><span class="tag ${e.k[0]}"><b></b>${esc(e.k[1])} · ${dur(Math.round((e.e-e.s)/6e4))}</span>${x.wx?`<span class="wx">${esc(x.wx)}</span>`:''}${inf?`<div class="note">${esc(inf)}</div>`:''}${x.warn.map(t=>`<div class="warn">${esc(t)}</div>`).join('')}</div>${ckBtn(id,on,e.t)}</div>`;}).join('');
   $('agenda').innerHTML=a||"<p class=\"empty\">Rien à l'agenda ce jour-là.</p>";
   if(!events.length){$('headline').textContent='Journée libre';$('sum').textContent="Aucun rendez-vous dans l'agenda.";}
   else{const busy=timed.reduce((m,e)=>m+(e.e-e.s)/6e4,0);
@@ -618,6 +627,7 @@ function drawMails(){const M=D.mails||[];
     if(m.action)i+=`<div class="f" style="color:var(--accT)">→ ${esc(m.action)}</div>`;
     return u?`<a class="mail" href="${esc(u)}" target="_blank" rel="noopener">${i}</a>`:`<div class="mail">${i}</div>`;}).join(''):'<p class="empty">Aucun mail non lu.</p>';}
 
+$('agenda').addEventListener('click',e=>{const b=e.target.closest('.ck');if(!b)return;const o=getDone(),id=b.dataset.id;if(o[id])delete o[id];else o[id]=1;setDone(o);render();});
 $('week').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)setDay(b.dataset.k);});
 $('taches').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;drawTasks();return;}
   if(e.target.id==='sendR'){const R=getR(),now=new Date().toISOString();for(const k in R)if(!R[k].sent)R[k].sent=now;setR(R);setTimeout(drawTasks,600);return;}
@@ -650,7 +660,7 @@ setInterval(()=>{if(D&&!document.hidden)render();},60000);
 const saved=store.get(KEY);if(saved)load(saved);else showLock('');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 // Nouvelle version publiée : recharge l'appli toute seule (une fois).
-const APPV='mj-v12';
+const APPV='mj-v13';
 async function checkUp(){try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=(t.match(/mj-v\d+/)||[])[0];
   if(m&&m!==APPV&&sessionStorage.getItem('mj-up')!==m){sessionStorage.setItem('mj-up',m);const r=await navigator.serviceWorker?.getRegistration();await r?.update().catch(()=>{});location.reload();}}catch(e){}}
 checkUp();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUp();});
